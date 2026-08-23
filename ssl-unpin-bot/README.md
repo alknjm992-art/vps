@@ -81,6 +81,84 @@ sudo systemctl enable --now ssl-unpin-bot
 
 ---
 
+## 🖥️ التشغيل على VPS صغير (1GB RAM / 3GB تخزين)
+
+البوت خفيف، بس أداة apktool شغالة على Java — والجافا بتحب الرام.
+على سيرفر برام 1 جيجا اعمل الترتيب ده:
+
+### 1) فعّل Swap (أهم خطوة — بتمنع السيرفر من الوقوع)
+
+```bash
+sudo fallocate -l 2G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+# تأكيد:
+free -h
+```
+
+### 2) ثبّت المتطلبات (Java من apt أخف من jdk4py على القرص)
+
+```bash
+sudo apt update
+sudo apt install -y python3-venv default-jre-headless
+```
+
+### 3) نزّل المشروع وشغّل
+
+```bash
+git clone -b arena/01a02ed4-vps https://github.com/alknjm992-art/vps.git
+cd vps/ssl-unpin-bot
+
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+
+export BOT_TOKEN=التوكن_من_BotFather
+python3 bot.py
+```
+
+### 4) خلّيه شغال دايماً (systemd)
+
+```bash
+sudo tee /etc/systemd/system/ssl-unpin-bot.service << 'EOF'
+[Unit]
+Description=SSL Unpinning Telegram Bot
+After=network-online.target
+
+[Service]
+User=ضع_اليوزر_بتاعك
+WorkingDirectory=/home/ضع_اليوزر/vps/ssl-unpin-bot
+Environment=BOT_TOKEN=ضع_التوكن_هنا
+Environment=JAVA_OPTS=-Xms64m -Xmx512m
+ExecStart=/home/ضع_اليوزر/vps/ssl-unpin-bot/venv/bin/python3 bot.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+sudo systemctl daemon-reload
+sudo systemctl enable --now ssl-unpin-bot
+sudo journalctl -u ssl-unpin-bot -f   # متابعة اللوجات
+```
+
+### ملاحظات الذاكرة
+
+| الإعداد | القيمة | ليه |
+|---|---|---|
+| `JAVA_OPTS` (افتراضي) | `-Xmx512m` | سقف رام جافا 512MB — آمن مع 1GB + swap |
+| `MAX_JOBS` (افتراضي) | `1` | طلب واحد فقط في نفس الوقت عشان الرام متتملّاش |
+| حجم APK | ≤ 20MB | حد تليجرام، وده كمان بيخلي المعالجة خفيفة (الـ dex مش بيفك أصلاً) |
+
+الاستهلاك التقريبي: البوت نفسه ~60MB رام + جافا حتى 512MB وقت المعالجة بس.
+التخزين: المشروع 22MB + بايثون/جافا ~300MB — يعني 3GB أكتر من كفاية 👌
+(والبوت بينضف الملفات المؤقتة بعد كل طلب تلقائيًا).
+
+---
+
 ## 📱 طريقة الاستخدام
 
 1. افتح البوت على تليجرام وابعت `/start`

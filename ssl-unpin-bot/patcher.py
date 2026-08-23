@@ -29,6 +29,10 @@ from typing import Callable, Iterable, List, Optional
 
 ANDROID_NS = "{http://schemas.android.com/apk/res/android}"
 
+# سقف ذاكرة Java — مهم للسيرفرات الصغيرة (1GB RAM).
+# يفضّل مع swap نشط. غيّره من متغير البيئة JAVA_OPTS لو محتاج.
+JAVA_OPTS = os.environ.get("JAVA_OPTS", "-Xms64m -Xmx512m").split()
+
 BASE_DIR = Path(__file__).resolve().parent
 APKTOOL_JAR = BASE_DIR / "apktool_2.6.1.jar"
 SIGNER_JAR = BASE_DIR / "uber-apk-signer-1.2.1.jar"
@@ -90,7 +94,7 @@ def find_java() -> str:
 
 
 def _run(java: str, jar: Path, *args: str) -> sp.CompletedProcess:
-    cmd = [java, "-jar", str(jar), *[str(a) for a in args]]
+    cmd = [java, *JAVA_OPTS, "-jar", str(jar), *[str(a) for a in args]]
     proc = sp.run(cmd, capture_output=True, text=True)
     if proc.returncode != 0:
         tail = (proc.stderr or proc.stdout or "").strip().splitlines()[-8:]
@@ -165,7 +169,7 @@ def patch_one_apk(
     stage("build")
     packed = patched_out / f"{name}.repack.apk"
     build = sp.run(
-        [java, "-jar", str(APKTOOL_JAR), "b", str(unpacked), "-o", str(packed)],
+        [java, *JAVA_OPTS, "-jar", str(APKTOOL_JAR), "b", str(unpacked), "-o", str(packed)],
         capture_output=True,
         text=True,
     )
